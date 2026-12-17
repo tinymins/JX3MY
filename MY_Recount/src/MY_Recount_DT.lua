@@ -54,12 +54,12 @@ function D.GetDetailMenu(frame)
 	local DataDisplay = MY_Recount.GetDisplayData()
 	local eTimeChannel = MY_Recount_UI.bSysTimeMode and STAT_TYPE_KEY[MY_Recount_UI.nChannel]
 	local function Publish(nChannel, nLimit)
-		local bDetail = frame:Lookup('', 'Handle_Spliter'):IsVisible()
+		local bDetail = frame:Lookup('Wnd_Bg', 'Handle_Spliter'):IsVisible()
 		X.SendChat(
 			nChannel,
 			'[' .. X.PACKET_INFO.SHORT_NAME .. ']'
 			.. _L['Fight recount'] .. ' - '
-			.. frame:Lookup('', 'Text_Default'):GetText()
+			.. frame:Lookup('Wnd_Bg', 'Text_Default'):GetText()
 			.. ' ' .. ((DataDisplay[DK.BOSSNAME] and ' - ' .. DataDisplay[DK.BOSSNAME]) or '')
 			.. '(' .. X.FormatDuration(MY_Recount_DS.GeneFightTime(DataDisplay, eTimeChannel), 'SYMBOL', { mode = 'fixed-except-leading', maxUnit = 'minute', keepUnit = 'minute' }) .. ')',
 			{ parsers = { name = false } }
@@ -410,7 +410,7 @@ function D.OnFrameBreathe()
 		this:Lookup('WndScroll_Skill', ''):FormatAllItemPos()
 		this:Lookup('WndScroll_Detail'):Hide()
 		this:Lookup('WndScroll_Target'):Hide()
-		this:Lookup('', 'Handle_Spliter'):Hide()
+		this:Lookup('Wnd_Bg', 'Handle_Spliter'):Hide()
 	end
 
 end
