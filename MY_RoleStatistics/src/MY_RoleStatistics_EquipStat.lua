@@ -7,6 +7,7 @@
 -- @copyright: Emil Zhai <root@zhaiyiming.com>
 --------------------------------------------------------------------------------
 local X = MY
+local EquipData = MY_RoleStatistics_EquipData
 --------------------------------------------------------------------------------
 local MODULE_PATH = 'MY_RoleStatistics/MY_RoleStatistics_EquipStat'
 local PLUGIN_NAME = 'MY_RoleStatistics'
@@ -459,7 +460,19 @@ function D.FlushDB()
 					fea_enchant = KItem.nSub == EQUIPMENT_SUB.MELEE_WEAPON and X.GetItemMountFEAEnchantID(KItem) or 0 -- Îå²ÊÊ¯
 					permanent_enchant = KItem.dwPermanentEnchantID -- ¸½Ä§
 					temporary_enchant = KItem.dwTemporaryEnchantID -- ´ó¸½Ä§
-					desc = AnsiToUTF8(X.GetItemTip(KItem) or '')
+					if X.IS_CLASSIC and KItem.nGenre == ITEM_GENRE.EQUIPMENT then
+						local detail = EquipData.Capture(KItem, me, boxtype, boxindex)
+						local effective = {}
+						EquipData.ApplyToRecord(detail, effective)
+						strength = effective.strength
+						diamond_enchant = AnsiToUTF8(X.EncodeJSON(effective.diamond_enchant))
+						fea_enchant = effective.fea_enchant
+						extra = AnsiToUTF8(X.EncodeJSON(detail))
+						local ok, tip = X.Call(GetItemTip, KItem, boxtype, boxindex)
+						desc = AnsiToUTF8(ok and tip or '')
+					else
+						desc = AnsiToUTF8(X.GetItemTip(KItem) or '')
+					end
 				end
 				X.SQLitePrepareExecute(
 					DB_ItemsW,
@@ -620,6 +633,10 @@ function D.UpdateItems(page)
 			end
 		end
 		rec.diamond_enchant = X.DecodeJSON(rec.diamond_enchant) or {}
+		if X.IS_CLASSIC and rec.extra and rec.extra ~= '' then
+			local ok, detail = X.Call(X.DecodeJSON, rec.extra)
+			rec.equip_detail = ok and EquipData.IsDetail(detail) and detail or nil
+		end
 		tResult[rec.boxindex] = rec
 	end
 	local handle = page:Lookup('Wnd_Total/Wnd_ItemPage', '')
@@ -686,63 +703,68 @@ function D.UpdateItems(page)
 						table.insert(aXml, '<image>w=20 h=20 path="ui/Image/UICommon/FEPanel.UITex" frame=5 </image>')
 					end
 				end
-				-- ¸½Ä§
-				if rec.permanent_enchant ~= 0 then
-					local szImagePath = 'ui/Image/UICommon/FEPanel.UITex'
-					local nFrame = 41
-					local szText = X.Table.GetCommonEnchantDesc(rec.permanent_enchant)
-					if szText then
-						szText = string.gsub(szText, 'font=%d+', 'font=113')
-						table.insert(aXml, X.CONSTANT.XML_LINE_BREAKER)
-						table.insert(aXml, GetFormatText(g_tStrings.STR_ONE_CHINESE_SPACE, 113))
-						table.insert(aXml, GetFormatImage(szImagePath, nFrame, 20, 20))
-						table.insert(aXml, GetFormatText(' ', 113))
-						table.insert(aXml, szText)
-					else
-						local enchantAttrib = GetItemEnchantAttrib(rec.permanent_enchant);
-						if enchantAttrib then
-							for k, v in pairs(enchantAttrib) do
-								szText = D.FormatEnchantAttribText(v)
-								if szText ~= '' then
-									szText = string.gsub(szText, 'font=%d+', 'font=113')
-									table.insert(aXml, X.CONSTANT.XML_LINE_BREAKER)
-									table.insert(aXml, GetFormatText(g_tStrings.STR_ONE_CHINESE_SPACE, 113))
-									table.insert(aXml, GetFormatImage(szImagePath, nFrame, 20, 20))
-									table.insert(aXml, GetFormatText(' ', 113))
-									table.insert(aXml, szText)
+				if not X.IS_CLASSIC or not rec.equip_detail then
+					-- ¸½Ä§
+					if rec.permanent_enchant ~= 0 then
+						local szImagePath = 'ui/Image/UICommon/FEPanel.UITex'
+						local nFrame = 41
+						local szText = X.Table.GetCommonEnchantDesc(rec.permanent_enchant)
+						if szText then
+							szText = string.gsub(szText, 'font=%d+', 'font=113')
+							table.insert(aXml, X.CONSTANT.XML_LINE_BREAKER)
+							table.insert(aXml, GetFormatText(g_tStrings.STR_ONE_CHINESE_SPACE, 113))
+							table.insert(aXml, GetFormatImage(szImagePath, nFrame, 20, 20))
+							table.insert(aXml, GetFormatText(' ', 113))
+							table.insert(aXml, szText)
+						else
+							local enchantAttrib = GetItemEnchantAttrib(rec.permanent_enchant);
+							if enchantAttrib then
+								for k, v in pairs(enchantAttrib) do
+									szText = D.FormatEnchantAttribText(v)
+									if szText ~= '' then
+										szText = string.gsub(szText, 'font=%d+', 'font=113')
+										table.insert(aXml, X.CONSTANT.XML_LINE_BREAKER)
+										table.insert(aXml, GetFormatText(g_tStrings.STR_ONE_CHINESE_SPACE, 113))
+										table.insert(aXml, GetFormatImage(szImagePath, nFrame, 20, 20))
+										table.insert(aXml, GetFormatText(' ', 113))
+										table.insert(aXml, szText)
+									end
+								end
+							end
+						end
+					end
+					-- ´ó¸½Ä§
+					if rec.temporary_enchant ~= 0 then
+						local szImagePath = 'ui/Image/UICommon/FEPanel.UITex'
+						local nFrame = 41
+						local szText = X.Table.GetCommonEnchantDesc(rec.temporary_enchant)
+						if szText then
+							szText = string.gsub(szText, 'font=%d+', 'font=113')
+							table.insert(aXml, X.CONSTANT.XML_LINE_BREAKER)
+							table.insert(aXml, GetFormatText(g_tStrings.STR_ONE_CHINESE_SPACE, 113))
+							table.insert(aXml, GetFormatImage(szImagePath, nFrame, 20, 20))
+							table.insert(aXml, GetFormatText(' ', 113))
+							table.insert(aXml, szText)
+						else
+							local enchantAttrib = GetItemEnchantAttrib(rec.temporary_enchant);
+							if enchantAttrib then
+								for k, v in pairs(enchantAttrib) do
+									szText = D.FormatEnchantAttribText(v)
+									if szText ~= '' then
+										szText = string.gsub(szText, 'font=%d+', 'font=113')
+										table.insert(aXml, X.CONSTANT.XML_LINE_BREAKER)
+										table.insert(aXml, GetFormatText(g_tStrings.STR_ONE_CHINESE_SPACE, 113))
+										table.insert(aXml, GetFormatImage(szImagePath, nFrame, 20, 20))
+										table.insert(aXml, GetFormatText(' ', 113))
+										table.insert(aXml, szText)
+									end
 								end
 							end
 						end
 					end
 				end
-				-- ´ó¸½Ä§
-				if rec.temporary_enchant ~= 0 then
-					local szImagePath = 'ui/Image/UICommon/FEPanel.UITex'
-					local nFrame = 41
-					local szText = X.Table.GetCommonEnchantDesc(rec.temporary_enchant)
-					if szText then
-						szText = string.gsub(szText, 'font=%d+', 'font=113')
-						table.insert(aXml, X.CONSTANT.XML_LINE_BREAKER)
-						table.insert(aXml, GetFormatText(g_tStrings.STR_ONE_CHINESE_SPACE, 113))
-						table.insert(aXml, GetFormatImage(szImagePath, nFrame, 20, 20))
-						table.insert(aXml, GetFormatText(' ', 113))
-						table.insert(aXml, szText)
-					else
-						local enchantAttrib = GetItemEnchantAttrib(rec.temporary_enchant);
-						if enchantAttrib then
-							for k, v in pairs(enchantAttrib) do
-								szText = D.FormatEnchantAttribText(v)
-								if szText ~= '' then
-									szText = string.gsub(szText, 'font=%d+', 'font=113')
-									table.insert(aXml, X.CONSTANT.XML_LINE_BREAKER)
-									table.insert(aXml, GetFormatText(g_tStrings.STR_ONE_CHINESE_SPACE, 113))
-									table.insert(aXml, GetFormatImage(szImagePath, nFrame, 20, 20))
-									table.insert(aXml, GetFormatText(' ', 113))
-									table.insert(aXml, szText)
-								end
-							end
-						end
-					end
+				if X.IS_CLASSIC then
+					EquipData.AppendSummary(aXml, rec.equip_detail, _L, D.FormatEnchantAttribText)
 				end
 				-- Îå²ÊÊ¯
 				if KItemInfo.nSub == EQUIPMENT_SUB.MELEE_WEAPON then
@@ -755,9 +777,13 @@ function D.UpdateItems(page)
 						table.insert(aXml, '<text>text=' .. EncodeComponentsString(' ' .. g_tStrings.STR_ITEM_H_COLOR_DIAMOND) .. ' font=161 valign=1 h=24 richtext=0 </text>')
 					else
 						local dwTabType, dwIndex = GetColorDiamondInfoFromEnchantID(rec.fea_enchant)
-						local diamon = GetItemInfo(dwTabType, dwIndex)
-						table.insert(aXml, '<image>w=20 h=20 path="fromiconid" frame=' .. Table_GetItemIconID(diamon.nUiId) .. '</image>')
-						table.insert(aXml, GetFormatText(' [' .. diamon.szName .. ']', 162, GetItemFontColorByQuality(diamon.nQuality)))
+						local diamon = dwTabType and dwIndex and GetItemInfo(dwTabType, dwIndex)
+						if diamon then
+							table.insert(aXml, '<image>w=20 h=20 path="fromiconid" frame=' .. Table_GetItemIconID(diamon.nUiId) .. '</image>')
+							table.insert(aXml, GetFormatText(' [' .. diamon.szName .. ']', 162, GetItemFontColorByQuality(diamon.nQuality)))
+						else
+							table.insert(aXml, GetFormatText('ID ' .. rec.fea_enchant, 162))
+						end
 					end
 				end
 				exp.nMaxStrengthLevel = KItemInfo.nMaxStrengthLevel
@@ -768,16 +794,9 @@ function D.UpdateItems(page)
 				X.OutputDebugMessage('MY_RoleStatistics_EquipStat', 'KItemInfo not found: ' .. rec.tabtype .. ', ' .. rec.tabindex, X.DEBUG_LEVEL.WARNING)
 			--[[#DEBUG END]]
 			end
-			exp.dwTabType = rec.tabtype
-			exp.dwTabIndex = rec.tabindex
-			exp.dwTabSubIndex = rec.tabsubindex
-			exp.nStackNum = rec.stacknum
-			exp.nStrengthLevel = rec.strength
-			exp.nDurability = rec.durability
-			exp.aDiamondEnchant = rec.diamond_enchant
-			exp.dwPermanentEnchantID = rec.permanent_enchant
-			exp.dwTemporaryEnchantID = rec.temporary_enchant
-			exp.dwItemFEAEnchantID = rec.fea_enchant
+			for key, value in pairs(EquipData.Export(rec)) do
+				exp[key] = value
+			end
 		else
 			if box then
 				box:ClearObject()
