@@ -292,7 +292,10 @@ function X.IsBetterEquipment(kItem, dwPackage, dwBox)
 	if me.nLevel < me.nMaxLevel then
 		return kItem.nEquipScore > equipedItem.nEquipScore
 	end
-	return (kItem.nEquipScore > equipedItem.nEquipScore) or (kItem.nLevel > equipedItem.nLevel and kItem.nQuality >= equipedItem.nQuality)
+	local nItemLevel = kItem.nLevel + (kItem.nGrowthLevel or 0)
+	local nEquipedItemLevel = equipedItem.nLevel + (equipedItem.nGrowthLevel or 0)
+	return (kItem.nEquipScore > equipedItem.nEquipScore)
+		or (nItemLevel > nEquipedItemLevel and kItem.nQuality >= equipedItem.nQuality)
 end
 
 do local ITEM_CACHE = {}
